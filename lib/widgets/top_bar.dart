@@ -1,69 +1,94 @@
 import 'package:flutter/material.dart';
+import 'package:pico/pico.dart';
 
-/// Top application bar with app name and environment switcher placeholder.
+import '../models/environment.dart';
+import '../state/app_state.dart';
+import 'environment_manager_dialog.dart';
+
 class HitchTopBar extends StatelessWidget implements PreferredSizeWidget {
   const HitchTopBar({super.key});
 
   @override
-  Size get preferredSize => const Size.fromHeight(48);
+  Size get preferredSize => const Size.fromHeight(56.0);
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return AppBar(
-      toolbarHeight: 48,
-      titleSpacing: 16,
-      backgroundColor: colorScheme.surfaceContainer,
-      surfaceTintColor: Colors.transparent,
-      title: Row(
-        children: [
-          // ── App name ────────────────────────────────────────────
-          Text(
-            'hitch',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.5,
-                  color: colorScheme.primary,
-                ),
-          ),
-          Text(
-            '  — API Client',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurface.withValues(alpha: 0.45),
-                ),
-          ),
-        ],
-      ),
-      actions: [
-        // ── Environment switcher placeholder ──────────────────────
+      title: const Text('hitch', style: TextStyle(fontWeight: FontWeight.bold)),
+      elevation: 0,
+      actions: const [
         Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: DropdownButton<String>(
-            value: null,
-            hint: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.public_outlined,
-                  size: 16,
-                  color: colorScheme.onSurface.withValues(alpha: 0.35),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'No Environment',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurface.withValues(alpha: 0.35),
-                      ),
-                ),
-              ],
-            ),
-            underline: const SizedBox.shrink(),
-            items: const [],
-            onChanged: null, // disabled for now
-          ),
+          padding: EdgeInsets.only(right: 16.0),
+          child: Center(child: _EnvironmentSelector()),
         ),
       ],
+    );
+  }
+}
+
+class _EnvironmentSelector extends StatelessWidget {
+  const _EnvironmentSelector();
+
+  @override
+  Widget build(BuildContext context) {
+    return PicoBuilder<AppState, ({List<Environment> envs, String? activeId})>(
+      store: appStore,
+      selector: (s) => (envs: s.environments, activeId: s.activeEnvironmentId),
+      builder: (context, state) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: DropdownButton<String?>(
+            value: state.activeId,
+            underline: const SizedBox(),
+            hint: const Text('No Environment'),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('No Environment'),
+              ),
+              if (state.envs.isNotEmpty)
+                const DropdownMenuItem<String?>(
+                  enabled: false,
+                  value: 'divider',
+                  child: Divider(),
+                ),
+              ...state.envs.map((e) => DropdownMenuItem<String?>(
+                    value: e.id,
+                    child: Text(e.name),
+                  )),
+              const DropdownMenuItem<String?>(
+                enabled: false,
+                value: 'divider2',
+                child: Divider(),
+              ),
+              const DropdownMenuItem<String?>(
+                value: 'manage',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings, size: 16),
+                    SizedBox(width: 8),
+                    Text('Manage Environments'),
+                  ],
+                ),
+              ),
+            ],
+            onChanged: (val) {
+              if (val == 'manage') {
+                showDialog(
+                  context: context,
+                  builder: (_) => const EnvironmentManagerDialog(),
+                );
+              } else if (val != 'divider' && val != 'divider2') {
+                setActiveEnvironment(val);
+              }
+            },
+          ),
+        );
+      },
     );
   }
 }

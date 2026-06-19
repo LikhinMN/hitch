@@ -4,6 +4,9 @@ import 'package:pico/pico.dart';
 import '../../models/http_request.dart';
 import '../../state/app_state.dart';
 
+import '../../models/environment.dart';
+import '../../services/variable_resolver.dart';
+
 class RequestEditor extends StatelessWidget {
   const RequestEditor({super.key});
 
@@ -53,6 +56,7 @@ class _AddressBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Method Dropdown
           PicoBuilder<AppState, HttpMethod>(
@@ -91,22 +95,42 @@ class _AddressBar extends StatelessWidget {
           
           // URL Field
           Expanded(
-            child: PicoBuilder<AppState, String>(
+            child: PicoBuilder<AppState, ({String url, Environment? env})>(
               store: appStore,
-              selector: (s) => s.activeRequest.url,
-              builder: (context, url) {
-                return TextFormField(
-                  initialValue: url,
-                  decoration: const InputDecoration(
-                    hintText: 'Enter request URL',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  onChanged: (val) {
-                    final req = appStore.state.activeRequest;
-                    updateActiveRequest(req.copyWith(url: val));
-                  },
-                  onFieldSubmitted: (_) => sendActiveRequest(),
+              selector: (s) => (
+                url: s.activeRequest.url,
+                env: s.environments.where((e) => e.id == s.activeEnvironmentId).firstOrNull,
+              ),
+              builder: (context, state) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      initialValue: state.url,
+                      decoration: const InputDecoration(
+                        hintText: 'Enter request URL',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onChanged: (val) {
+                        final req = appStore.state.activeRequest;
+                        updateActiveRequest(req.copyWith(url: val));
+                      },
+                      onFieldSubmitted: (_) => sendActiveRequest(),
+                    ),
+                    if (state.url.contains('{{')) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Preview: ${VariableResolver.resolve(state.url, state.env)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 );
               },
             ),
