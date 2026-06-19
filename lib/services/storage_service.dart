@@ -2,50 +2,102 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../models/collection.dart';
+import '../models/environment.dart';
 
 class StorageService {
-  Future<Directory> _getStorageDir() async {
+  Future<Directory> _getStorageDir(String subdir) async {
     final supportDir = await getApplicationSupportDirectory();
-    final dir = Directory('\${supportDir.path}/hitch/collections');
+    final dir = Directory('\${supportDir.path}/hitch/\$subdir');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
     return dir;
   }
 
+  Future<File> _getSettingsFile() async {
+    final supportDir = await getApplicationSupportDirectory();
+    return File('\${supportDir.path}/hitch/settings.json');
+  }
+
+  // --- Collections ---
   Future<List<Collection>> loadAllCollections() async {
-    final dir = await _getStorageDir();
+    final dir = await _getStorageDir('collections');
     final List<Collection> collections = [];
 
     await for (final entity in dir.list()) {
       if (entity is File && entity.path.endsWith('.json')) {
         try {
           final content = await entity.readAsString();
-          final jsonMap = jsonDecode(content) as Map<String, dynamic>;
-          collections.add(Collection.fromJson(jsonMap));
+          collections.add(Collection.fromJson(jsonDecode(content)));
         } catch (e) {
           print('Failed to load collection \${entity.path}: \$e');
-          // Skip corrupt file gracefully
         }
       }
     }
-    
     collections.sort((a, b) => a.name.compareTo(b.name));
     return collections;
   }
 
   Future<void> saveCollection(Collection collection) async {
-    final dir = await _getStorageDir();
-    final file = File('\${dir.path}/\${collection.id}.json');
-    final jsonStr = jsonEncode(collection.toJson());
-    await file.writeAsString(jsonStr);
+    final dir = await _getStorageDir('collections');
+    await File('\${dir.path}/\${collection.id}.json').writeAsString(jsonEncode(collection.toJson()));
   }
 
   Future<void> deleteCollection(String id) async {
-    final dir = await _getStorageDir();
+    final dir = await _getStorageDir('collections');
     final file = File('\${dir.path}/\$id.json');
-    if (await file.exists()) {
-      await file.delete();
+    if (await file.exists()) await file.delete();
+  }
+
+  // --- Environments ---
+  Future<List<Environment>> loadAllEnvironments() async {
+    final dir = await _getStorageDir('environments');
+    final List<Environment> environments = [];
+
+    await for (final entity in dir.list()) {
+      if (entity is File && entity.path.endsWith('.json')) {
+        try {
+          final content = await entity.readAsString();
+          environments.add(Environment.fromJson(jsonDecode(content)));
+        } catch (e) {
+          print('Failed to load environment \${entity.path}: \$e');
+        }
+      }
     }
+    environments.sort((a, b) => a.name.compareTo(b.name));
+    return environments;
+  }
+
+  Future<void> saveEnvironment(Environment environment) async {
+    final dir = await _getStorageDir('environments');
+    await File('\${dir.path}/\${environment.id}.json').writeAsString(jsonEncode(environment.toJson()));
+  }
+
+  Future<void> deleteEnvironment(String id) async {
+    final dir = await _getStorageDir('environments');
+    final file = File('\${dir.path}/\$id.json');
+    if (await file.exists()) await file.delete();
+  }
+
+  // --- Settings ---
+  Future<String?> loadActiveEnvironmentId() async {
+    final file = await _getSettingsFile();
+    if (await file.exists()) {
+      try {
+        final content = await file.readAsString();
+        final map = jsonDecode(content) as Map<String, dynamic>;
+        return map['activeEnvironmentId'] as String?;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<void> saveActiveEnvironmentId(String? id) async {
+    final file = await _getSettingsFile();
+    if (id == null) {
+      if (await file.exists()) await file.delete();
+      return;
+    }
+    await file.writeAsString(jsonEncode({'activeEnvironmentId': id}));
   }
 }
