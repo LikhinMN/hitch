@@ -112,6 +112,30 @@ class _AddressBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+
+          // Save Button
+          PicoBuilder<AppState, ({bool hasUnsaved, String? colId})>(
+            store: appStore,
+            selector: (s) => (hasUnsaved: s.hasUnsavedChanges, colId: s.activeRequest.collectionId),
+            builder: (context, state) {
+              return TextButton.icon(
+                onPressed: () async {
+                  if (state.colId == null) {
+                    final collections = appStore.state.collections;
+                    if (collections.isEmpty) {
+                      await createCollection('My Collection');
+                    }
+                    await _showSaveRequestDialog(context);
+                  } else {
+                    await saveActiveRequest();
+                  }
+                },
+                icon: Icon(Icons.save, color: state.hasUnsaved ? Colors.orange : null),
+                label: const Text('Save'),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
           
           // Send Button
           PicoBuilder<AppState, bool>(
@@ -146,6 +170,56 @@ class _AddressBar extends StatelessWidget {
       case HttpMethod.DELETE: return Colors.red;
       default: return Theme.of(context).colorScheme.onSurface;
     }
+  }
+}
+
+Future<void> _showSaveRequestDialog(BuildContext context) async {
+  final collections = appStore.state.collections;
+  String? selectedCollectionId = collections.isNotEmpty ? collections.first.id : null;
+  final nameController = TextEditingController(text: appStore.state.activeRequest.name);
+  
+  await showDialog(
+    context: context,
+    builder: (context) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: const Text('Save Request'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Request Name', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: selectedCollectionId,
+                  decoration: const InputDecoration(labelText: 'Collection', border: OutlineInputBorder()),
+                  items: collections.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                  onChanged: (val) {
+                    setState(() { selectedCollectionId = val; });
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: selectedCollectionId == null ? null : () {
+                  Navigator.pop(context);
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        }
+      );
+    }
+  );
+  
+  if (selectedCollectionId != null && nameController.text.isNotEmpty) {
+    await saveActiveRequest(collectionId: selectedCollectionId, name: nameController.text);
   }
 }
 
