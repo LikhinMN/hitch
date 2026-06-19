@@ -1,18 +1,70 @@
 import 'package:pico/pico.dart';
 
-/// Root application state.
-///
-/// Sprint 0: trivial counter to prove Pico wiring.
-/// Will be replaced with real models (collections, requests, environments)
-/// in later sprints.
+import '../models/http_request.dart';
+import '../models/http_response.dart';
+import '../services/http_service.dart';
+
 typedef AppState = ({
-  int picoProbe, // temporary — proves Pico wiring; safe to remove later
+  int picoProbe,
+  HttpRequest activeRequest,
+  HttpResponse? activeResponse,
+  bool isSending,
 });
 
-/// Global Pico store.
-final appStore = Store<AppState>((picoProbe: 0));
+final appStore = Store<AppState>((
+  picoProbe: 0,
+  activeRequest: HttpRequest(),
+  activeResponse: null,
+  isSending: false,
+));
 
-/// Trivial action to verify Pico reactivity / hot-reload.
+final _httpService = HttpService();
+
 void incrementProbe() {
-  appStore.set((s) => (picoProbe: s.picoProbe + 1));
+  appStore.set((s) => (
+    picoProbe: s.picoProbe + 1,
+    activeRequest: s.activeRequest,
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+  ));
+}
+
+void updateActiveRequest(HttpRequest request) {
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: request,
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+  ));
+}
+
+Future<void> sendActiveRequest() async {
+  final state = appStore.state;
+  final url = state.activeRequest.url.trim();
+  
+  if (state.isSending) return;
+  if (url.isEmpty) return;
+
+  // Add scheme if missing
+  var finalUrl = url;
+  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+    finalUrl = 'http://\$finalUrl';
+    updateActiveRequest(state.activeRequest.copyWith(url: finalUrl));
+  }
+
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest,
+    activeResponse: null,
+    isSending: true,
+  ));
+
+  final response = await _httpService.send(appStore.state.activeRequest);
+
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest,
+    activeResponse: response,
+    isSending: false,
+  ));
 }
