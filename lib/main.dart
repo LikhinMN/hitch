@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'state/app_state.dart';
 import 'widgets/top_bar.dart';
 import 'widgets/sidebar/sidebar.dart';
 import 'widgets/request_builder/request_panel.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeApp();
   runApp(const HitchApp());
 }
 
@@ -28,7 +31,6 @@ class HitchApp extends StatelessWidget {
   }
 }
 
-/// Root shell — top bar + 3-pane body (sidebar | main panel).
 class HitchShell extends StatelessWidget {
   const HitchShell({super.key});
 
