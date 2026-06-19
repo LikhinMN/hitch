@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/http_request.dart';
 import '../models/http_response.dart';
 import '../models/collection.dart';
+import '../models/environment.dart';
 import '../services/http_service.dart';
 import '../services/storage_service.dart';
 
@@ -14,6 +15,8 @@ typedef AppState = ({
   bool isSending,
   List<Collection> collections,
   bool hasUnsavedChanges,
+  List<Environment> environments,
+  String? activeEnvironmentId,
 });
 
 final appStore = Store<AppState>((
@@ -23,6 +26,8 @@ final appStore = Store<AppState>((
   isSending: false,
   collections: [],
   hasUnsavedChanges: false,
+  environments: [],
+  activeEnvironmentId: null,
 ));
 
 final _httpService = HttpService();
@@ -30,6 +35,9 @@ final _storageService = StorageService();
 
 Future<void> initializeApp() async {
   final collections = await _storageService.loadAllCollections();
+  final environments = await _storageService.loadAllEnvironments();
+  final activeEnvId = await _storageService.loadActiveEnvironmentId();
+  
   appStore.set((s) => (
     picoProbe: s.picoProbe,
     activeRequest: s.activeRequest,
@@ -37,6 +45,8 @@ Future<void> initializeApp() async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: environments,
+    activeEnvironmentId: activeEnvId,
   ));
 }
 
@@ -48,6 +58,8 @@ void incrementProbe() {
     isSending: s.isSending,
     collections: s.collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -59,6 +71,8 @@ void updateActiveRequest(HttpRequest request, {bool markUnsaved = true}) {
     isSending: s.isSending,
     collections: s.collections,
     hasUnsavedChanges: markUnsaved ? true : s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -70,6 +84,8 @@ void openRequest(HttpRequest request) {
     isSending: false,
     collections: s.collections,
     hasUnsavedChanges: false,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -81,7 +97,7 @@ Future<void> sendActiveRequest() async {
   if (url.isEmpty) return;
 
   var finalUrl = url;
-  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
+  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://') && !finalUrl.startsWith('{{')) {
     finalUrl = 'http://\$finalUrl';
     updateActiveRequest(state.activeRequest.copyWith(url: finalUrl));
   }
@@ -93,9 +109,12 @@ Future<void> sendActiveRequest() async {
     isSending: true,
     collections: s.collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 
-  final response = await _httpService.send(appStore.state.activeRequest);
+  final environment = state.environments.where((e) => e.id == state.activeEnvironmentId).firstOrNull;
+  final response = await _httpService.send(appStore.state.activeRequest, environment: environment);
 
   appStore.set((s) => (
     picoProbe: s.picoProbe,
@@ -104,6 +123,8 @@ Future<void> sendActiveRequest() async {
     isSending: false,
     collections: s.collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -121,6 +142,8 @@ Future<void> createCollection(String name) async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -141,6 +164,8 @@ Future<void> deleteCollection(String id) async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: activeReq.id == appStore.state.activeRequest.id ? s.hasUnsavedChanges : false,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -162,6 +187,8 @@ Future<void> renameCollection(String id, String newName) async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -206,6 +233,8 @@ Future<void> saveActiveRequest({String? collectionId, String? name}) async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: false,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -235,6 +264,8 @@ Future<void> deleteRequest(String collectionId, String requestId) async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: activeReq.id == state.activeRequest.id ? s.hasUnsavedChanges : false,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -277,6 +308,8 @@ Future<void> moveRequest(String fromCollectionId, String toCollectionId, String 
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
   ));
 }
 
@@ -306,5 +339,79 @@ Future<void> duplicateRequest(String collectionId, HttpRequest request) async {
     isSending: s.isSending,
     collections: collections,
     hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
+  ));
+}
+
+// --- Environment Actions ---
+Future<void> setActiveEnvironment(String? id) async {
+  await _storageService.saveActiveEnvironmentId(id);
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest,
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+    collections: s.collections,
+    hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: id,
+  ));
+}
+
+Future<void> createEnvironment(String name) async {
+  final env = Environment(name: name);
+  await _storageService.saveEnvironment(env);
+  final environments = List<Environment>.from(appStore.state.environments)..add(env);
+  environments.sort((a, b) => a.name.compareTo(b.name));
+  
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest,
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+    collections: s.collections,
+    hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: environments,
+    activeEnvironmentId: s.activeEnvironmentId,
+  ));
+}
+
+Future<void> updateEnvironment(Environment environment) async {
+  await _storageService.saveEnvironment(environment);
+  final environments = List<Environment>.from(appStore.state.environments);
+  final index = environments.indexWhere((e) => e.id == environment.id);
+  if (index != -1) {
+    environments[index] = environment;
+    appStore.set((s) => (
+      picoProbe: s.picoProbe,
+      activeRequest: s.activeRequest,
+      activeResponse: s.activeResponse,
+      isSending: s.isSending,
+      collections: s.collections,
+      hasUnsavedChanges: s.hasUnsavedChanges,
+      environments: environments,
+      activeEnvironmentId: s.activeEnvironmentId,
+    ));
+  }
+}
+
+Future<void> deleteEnvironment(String id) async {
+  await _storageService.deleteEnvironment(id);
+  final environments = appStore.state.environments.where((e) => e.id != id).toList();
+  var activeId = appStore.state.activeEnvironmentId;
+  if (activeId == id) {
+    activeId = null;
+    await _storageService.saveActiveEnvironmentId(null);
+  }
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest,
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+    collections: s.collections,
+    hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: environments,
+    activeEnvironmentId: activeId,
   ));
 }
