@@ -6,23 +6,28 @@ import 'package:http/http.dart' as http;
 
 import '../models/http_request.dart';
 import '../models/http_response.dart';
+import '../models/environment.dart';
+import 'variable_resolver.dart';
 
 class HttpService {
-  Future<HttpResponse> send(HttpRequest request) async {
+  Future<HttpResponse> send(HttpRequest request, {Environment? environment}) async {
     final stopwatch = Stopwatch()..start();
     try {
-      final uri = Uri.parse(request.url);
+      final resolvedUrl = VariableResolver.resolve(request.url, environment);
+      final uri = Uri.parse(resolvedUrl);
       
       final req = http.Request(request.method.name, uri);
       
       for (final header in request.headers) {
         if (header.enabled && header.key.isNotEmpty) {
-          req.headers[header.key] = header.value;
+          final resolvedKey = VariableResolver.resolve(header.key, environment);
+          final resolvedVal = VariableResolver.resolve(header.value, environment);
+          req.headers[resolvedKey] = resolvedVal;
         }
       }
 
       if (request.bodyType != BodyType.none && request.body.isNotEmpty) {
-        req.body = request.body;
+        req.body = VariableResolver.resolve(request.body, environment);
       }
 
       final client = http.Client();
