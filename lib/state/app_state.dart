@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_selector/file_selector.dart';
 import 'package:pico/pico.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/http_request.dart';
 import '../models/http_response.dart';
+import '../models/history_entry.dart';
 import '../models/collection.dart';
 import '../models/environment.dart';
 import '../services/http_service.dart';
@@ -17,6 +21,8 @@ typedef AppState = ({
   bool hasUnsavedChanges,
   List<Environment> environments,
   String? activeEnvironmentId,
+  List<HistoryEntry> history,
+  HistoryEntry? activeHistoryEntry,
 });
 
 final appStore = Store<AppState>((
@@ -28,6 +34,8 @@ final appStore = Store<AppState>((
   hasUnsavedChanges: false,
   environments: [],
   activeEnvironmentId: null,
+  history: [],
+  activeHistoryEntry: null,
 ));
 
 final _httpService = HttpService();
@@ -37,6 +45,7 @@ Future<void> initializeApp() async {
   final collections = await _storageService.loadAllCollections();
   final environments = await _storageService.loadAllEnvironments();
   final activeEnvId = await _storageService.loadActiveEnvironmentId();
+  final history = await _storageService.loadHistory();
   
   appStore.set((s) => (
     picoProbe: s.picoProbe,
@@ -47,6 +56,8 @@ Future<void> initializeApp() async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: environments,
     activeEnvironmentId: activeEnvId,
+    history: history,
+    activeHistoryEntry: null,
   ));
 }
 
@@ -60,6 +71,8 @@ void incrementProbe() {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -73,6 +86,8 @@ void updateActiveRequest(HttpRequest request, {bool markUnsaved = true}) {
     hasUnsavedChanges: markUnsaved ? true : s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -86,6 +101,8 @@ void openRequest(HttpRequest request) {
     hasUnsavedChanges: false,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: null,
   ));
 }
 
@@ -111,10 +128,23 @@ Future<void> sendActiveRequest() async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 
   final environment = state.environments.where((e) => e.id == state.activeEnvironmentId).firstOrNull;
   final response = await _httpService.send(appStore.state.activeRequest, environment: environment);
+
+  final newEntry = HistoryEntry(
+    requestId: appStore.state.activeRequest.id,
+    requestSnapshot: appStore.state.activeRequest,
+    response: response,
+  );
+  final newHistory = List<HistoryEntry>.from(appStore.state.history)..insert(0, newEntry);
+  if (newHistory.length > 200) {
+    newHistory.removeRange(200, newHistory.length);
+  }
+  await _storageService.saveHistory(newHistory);
 
   appStore.set((s) => (
     picoProbe: s.picoProbe,
@@ -125,6 +155,8 @@ Future<void> sendActiveRequest() async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: newHistory,
+    activeHistoryEntry: null,
   ));
 }
 
@@ -144,6 +176,8 @@ Future<void> createCollection(String name) async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -166,6 +200,8 @@ Future<void> deleteCollection(String id) async {
     hasUnsavedChanges: activeReq.id == appStore.state.activeRequest.id ? s.hasUnsavedChanges : false,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -189,6 +225,8 @@ Future<void> renameCollection(String id, String newName) async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -235,6 +273,8 @@ Future<void> saveActiveRequest({String? collectionId, String? name}) async {
     hasUnsavedChanges: false,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -266,6 +306,8 @@ Future<void> deleteRequest(String collectionId, String requestId) async {
     hasUnsavedChanges: activeReq.id == state.activeRequest.id ? s.hasUnsavedChanges : false,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -310,6 +352,8 @@ Future<void> moveRequest(String fromCollectionId, String toCollectionId, String 
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -341,6 +385,8 @@ Future<void> duplicateRequest(String collectionId, HttpRequest request) async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -356,6 +402,8 @@ Future<void> setActiveEnvironment(String? id) async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: s.environments,
     activeEnvironmentId: id,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -374,6 +422,8 @@ Future<void> createEnvironment(String name) async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: environments,
     activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
 }
 
@@ -392,6 +442,8 @@ Future<void> updateEnvironment(Environment environment) async {
       hasUnsavedChanges: s.hasUnsavedChanges,
       environments: environments,
       activeEnvironmentId: s.activeEnvironmentId,
+      history: s.history,
+      activeHistoryEntry: s.activeHistoryEntry,
     ));
   }
 }
@@ -413,5 +465,95 @@ Future<void> deleteEnvironment(String id) async {
     hasUnsavedChanges: s.hasUnsavedChanges,
     environments: environments,
     activeEnvironmentId: activeId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
   ));
+}
+
+
+// --- History Actions ---
+void viewHistoryEntry(HistoryEntry entry) {
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: entry.requestSnapshot,
+    activeResponse: entry.response,
+    isSending: false,
+    collections: s.collections,
+    hasUnsavedChanges: false,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: entry,
+  ));
+}
+
+void restoreHistoryEntry(HistoryEntry entry) {
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: entry.requestSnapshot,
+    activeResponse: null,
+    isSending: false,
+    collections: s.collections,
+    hasUnsavedChanges: true,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: null,
+  ));
+}
+
+// --- Import/Export ---
+Future<void> exportCollection(Collection collection) async {
+  final FileSaveLocation? result = await getSaveLocation(
+    suggestedName: '${collection.name.replaceAll(' ', '_')}.json',
+  );
+  if (result == null) return;
+  final file = File(result.path);
+  await file.writeAsString(jsonEncode(collection.toJson()));
+}
+
+Future<void> importCollection() async {
+  const XTypeGroup typeGroup = XTypeGroup(
+    label: 'json',
+    extensions: <String>['json'],
+  );
+  final XFile? file = await openFile(acceptedTypeGroups: <XTypeGroup>[typeGroup]);
+  if (file == null) return;
+  
+  try {
+    final content = await file.readAsString();
+    final decoded = jsonDecode(content);
+    if (decoded is! Map<String, dynamic> || !decoded.containsKey('name')) {
+      throw const FormatException('Invalid collection file');
+    }
+    
+    var collection = Collection.fromJson(decoded);
+    collection = collection.copyWith(id: const Uuid().v4());
+    final newRequests = collection.requests.map((r) => r.copyWith(
+      id: const Uuid().v4(),
+      collectionId: collection.id
+    )).toList();
+    collection = collection.copyWith(requests: newRequests);
+    
+    await _storageService.saveCollection(collection);
+    
+    final collections = List<Collection>.from(appStore.state.collections)..add(collection);
+    collections.sort((a, b) => a.name.compareTo(b.name));
+    
+    appStore.set((s) => (
+      picoProbe: s.picoProbe,
+      activeRequest: s.activeRequest,
+      activeResponse: s.activeResponse,
+      isSending: s.isSending,
+      collections: collections,
+      hasUnsavedChanges: s.hasUnsavedChanges,
+      environments: s.environments,
+      activeEnvironmentId: s.activeEnvironmentId,
+      history: s.history,
+      activeHistoryEntry: s.activeHistoryEntry,
+    ));
+  } catch (e) {
+    print('Failed to import collection: $e');
+    rethrow;
+  }
 }

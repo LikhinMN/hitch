@@ -19,13 +19,14 @@ class Collection {
        updatedAt = updatedAt ?? DateTime.now();
 
   Collection copyWith({
+    String? id,
     String? name,
     List<HttpRequest>? requests,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
     return Collection(
-      id: id,
+      id: id ?? this.id,
       name: name ?? this.name,
       requests: requests ?? this.requests,
       createdAt: createdAt ?? this.createdAt,

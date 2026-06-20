@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pico/pico.dart';
 
 import '../../models/http_request.dart';
@@ -136,6 +137,43 @@ class _AddressBar extends StatelessWidget {
                 );
               },
             ),
+          ),
+          const SizedBox(width: 8),
+
+          // Copy as cURL
+          PicoBuilder<AppState, ({HttpRequest req, Environment? env})>(
+            store: appStore,
+            selector: (s) => (
+              req: s.activeRequest,
+              env: s.environments.where((e) => e.id == s.activeEnvironmentId).firstOrNull,
+            ),
+            builder: (context, state) {
+              return IconButton(
+                tooltip: 'Copy as cURL',
+                icon: const Icon(Icons.code),
+                onPressed: () {
+                  final req = state.req;
+                  final resolvedUrl = VariableResolver.resolve(req.url, state.env);
+                  if (resolvedUrl.isEmpty) return;
+                  final method = req.method.name;
+                  
+                  final buffer = StringBuffer("curl -X $method '$resolvedUrl'");
+                  for (final header in req.headers) {
+                    if (header.enabled && header.key.isNotEmpty) {
+                      final k = VariableResolver.resolve(header.key, state.env);
+                      final v = VariableResolver.resolve(header.value, state.env);
+                      buffer.write(" -H '$k: $v'");
+                    }
+                  }
+                  if (req.bodyType != BodyType.none && req.body.isNotEmpty) {
+                    final body = VariableResolver.resolve(req.body, state.env).replaceAll("'", "'\\''");
+                    buffer.write(" -d '$body'");
+                  }
+                  Clipboard.setData(ClipboardData(text: buffer.toString()));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied cURL to clipboard')));
+                },
+              );
+            },
           ),
           const SizedBox(width: 8),
 

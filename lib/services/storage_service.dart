@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../models/collection.dart';
 import '../models/environment.dart';
+import '../models/history_entry.dart';
 
 class StorageService {
   Future<Directory> _getStorageDir(String subdir) async {
@@ -99,5 +100,30 @@ class StorageService {
       return;
     }
     await file.writeAsString(jsonEncode({'activeEnvironmentId': id}));
+  }
+
+  // --- History ---
+  Future<File> _getHistoryFile() async {
+    final supportDir = await getApplicationSupportDirectory();
+    return File('${supportDir.path}/hitch/history.json');
+  }
+
+  Future<List<HistoryEntry>> loadHistory() async {
+    final file = await _getHistoryFile();
+    if (!await file.exists()) return [];
+    try {
+      final content = await file.readAsString();
+      final List<dynamic> list = jsonDecode(content);
+      return list.map((e) => HistoryEntry.fromJson(e)).toList();
+    } catch (e) {
+      print('Failed to load history: $e');
+      return [];
+    }
+  }
+
+  Future<void> saveHistory(List<HistoryEntry> history) async {
+    final file = await _getHistoryFile();
+    final capped = history.take(200).toList();
+    await file.writeAsString(jsonEncode(capped.map((e) => e.toJson()).toList()));
   }
 }

@@ -3,10 +3,30 @@ import 'package:pico/pico.dart';
 
 import '../../models/collection.dart';
 import '../../models/http_request.dart';
+import '../../models/history_entry.dart';
 import '../../state/app_state.dart';
 
-class Sidebar extends StatelessWidget {
+class Sidebar extends StatefulWidget {
   const Sidebar({super.key});
+
+  @override
+  State<Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends State<Sidebar> with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,24 +47,65 @@ class Sidebar extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SidebarHeader(),
-          const Divider(height: 1),
+          TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Collections'),
+              Tab(text: 'History'),
+            ],
+          ),
           Expanded(
-            child: PicoBuilder<AppState, List<Collection>>(
-              store: appStore,
-              selector: (s) => s.collections,
-              builder: (context, collections) {
-                if (collections.isEmpty) {
-                  return const _EmptyState();
-                }
-                return ListView.builder(
-                  itemCount: collections.length,
-                  itemBuilder: (context, index) {
-                    final collection = collections[index];
-                    return _CollectionItem(collection: collection);
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // Collections Tab
+                Column(
+                  children: [
+                    const _SidebarHeader(),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: PicoBuilder<AppState, List<Collection>>(
+                        store: appStore,
+                        selector: (s) => s.collections,
+                        builder: (context, collections) {
+                          if (collections.isEmpty) {
+                            return const _EmptyState();
+                          }
+                          return ListView.builder(
+                            itemCount: collections.length,
+                            itemBuilder: (context, index) {
+                              final collection = collections[index];
+                              return _CollectionItem(collection: collection);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                // History Tab
+                PicoBuilder<AppState, List<HistoryEntry>>(
+                  store: appStore,
+                  selector: (s) => s.history,
+                  builder: (context, history) {
+                    if (history.isEmpty) {
+                      return const Center(child: Text('No history yet'));
+                    }
+                    return ListView.builder(
+                      itemCount: history.length,
+                      itemBuilder: (context, index) {
+                        final entry = history[index];
+                        return ListTile(
+                          title: Text(entry.requestSnapshot.url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text('${entry.response.statusCode} - ${entry.sentAt.toLocal().toString().split('.').first}'),
+                          leading: Text(entry.requestSnapshot.method.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          onTap: () => viewHistoryEntry(entry),
+                        );
+                      },
+                    );
                   },
-                );
-              },
+                ),
+              ],
             ),
           ),
         ],
@@ -74,6 +135,11 @@ class _SidebarHeader extends StatelessWidget {
                 ),
           ),
           const Spacer(),
+          IconButton(
+            icon: const Icon(Icons.download, size: 20),
+            tooltip: 'Import Collection',
+            onPressed: () => importCollection(),
+          ),
           IconButton(
             icon: const Icon(Icons.add, size: 20),
             tooltip: 'New Collection',
@@ -149,6 +215,7 @@ class _CollectionMenu extends StatelessWidget {
       itemBuilder: (context) => [
         const PopupMenuItem(value: 'add', child: Text('Add Request')),
         const PopupMenuItem(value: 'rename', child: Text('Rename')),
+        const PopupMenuItem(value: 'export', child: Text('Export')),
         const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
       ],
       onSelected: (value) async {
@@ -161,6 +228,8 @@ class _CollectionMenu extends StatelessWidget {
           if (newName != null && newName.isNotEmpty) {
             await renameCollection(collection.id, newName);
           }
+        } else if (value == 'export') {
+          await exportCollection(collection);
         } else if (value == 'delete') {
           final confirm = await _showConfirmDialog(context, 'Delete Collection', 'Are you sure you want to delete ${collection.name}?');
           if (confirm == true) {

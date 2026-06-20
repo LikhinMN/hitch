@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:pico/pico.dart';
 
 import '../../models/http_response.dart';
+import 'json_viewer.dart';
+import 'package:flutter/services.dart';
 import '../../state/app_state.dart';
 
 class ResponseViewer extends StatelessWidget {
@@ -142,31 +144,73 @@ class _StatusLine extends StatelessWidget {
   }
 }
 
-class _ResponseBodyTab extends StatelessWidget {
+class _ResponseBodyTab extends StatefulWidget {
   final HttpResponse response;
   const _ResponseBodyTab({required this.response});
 
   @override
+  State<_ResponseBodyTab> createState() => _ResponseBodyTabState();
+}
+
+class _ResponseBodyTabState extends State<_ResponseBodyTab> {
+  bool _showRaw = false;
+
+  @override
   Widget build(BuildContext context) {
-    String displayBody = response.body;
+    String displayBody = widget.response.body;
+    dynamic jsonNode;
     
-    // Attempt cheap JSON format
-    final contentType = response.headers['content-type'] ?? '';
-    if (contentType.contains('application/json')) {
-      try {
-        final decoded = jsonDecode(response.body);
-        displayBody = const JsonEncoder.withIndent('  ').convert(decoded);
-      } catch (_) {
-        // Fallback to raw text
-      }
+    try {
+      jsonNode = jsonDecode(widget.response.body);
+      displayBody = const JsonEncoder.withIndent('  ').convert(jsonNode);
+    } catch (_) {
+      jsonNode = null;
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(12.0),
-      child: SelectableText(
-        displayBody,
-        style: const TextStyle(fontFamily: 'monospace'),
-      ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+          child: Row(
+            children: [
+              if (jsonNode != null)
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Tree', style: TextStyle(fontSize: 12))),
+                    ButtonSegment(value: true, label: Text('Raw', style: TextStyle(fontSize: 12))),
+                  ],
+                  selected: {_showRaw},
+                  onSelectionChanged: (set) {
+                    setState(() => _showRaw = set.first);
+                  },
+                ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.copy, size: 20),
+                tooltip: 'Copy Response Body',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: widget.response.body));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Copied response body')),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12.0),
+            child: (jsonNode != null && !_showRaw)
+                ? JsonViewer(jsonNode: jsonNode)
+                : SelectableText(
+                    displayBody,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
