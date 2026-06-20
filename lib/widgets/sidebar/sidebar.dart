@@ -162,7 +162,7 @@ class _CollectionMenu extends StatelessWidget {
             await renameCollection(collection.id, newName);
           }
         } else if (value == 'delete') {
-          final confirm = await _showConfirmDialog(context, 'Delete Collection', 'Are you sure you want to delete \${collection.name}?');
+          final confirm = await _showConfirmDialog(context, 'Delete Collection', 'Are you sure you want to delete ${collection.name}?');
           if (confirm == true) {
             await deleteCollection(collection.id);
           }
@@ -245,7 +245,7 @@ class _RequestMenu extends StatelessWidget {
         } else if (value == 'duplicate') {
           await duplicateRequest(request.collectionId!, request);
         } else if (value == 'delete') {
-          final confirm = await _showConfirmDialog(context, 'Delete Request', 'Are you sure you want to delete \${request.name}?');
+          final confirm = await _showConfirmDialog(context, 'Delete Request', 'Are you sure you want to delete ${request.name}?');
           if (confirm == true) {
             await deleteRequest(request.collectionId!, request.id);
           }

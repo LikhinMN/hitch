@@ -15,7 +15,7 @@ class VariableResolver {
 
     final regex = RegExp(r'\{\{(.+?)\}\}');
     return input.replaceAllMapped(regex, (match) {
-      final key = match.group(1)!;
+      final key = match.group(1)!.trim();
       return varMap.containsKey(key) ? varMap[key]! : match.group(0)!;
     });
   }

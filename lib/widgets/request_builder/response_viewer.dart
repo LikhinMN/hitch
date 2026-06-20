@@ -111,26 +111,29 @@ class _StatusLine extends StatelessWidget {
 
     String sizeStr;
     if (response.sizeBytes < 1024) {
-      sizeStr = '\${response.sizeBytes} B';
+      sizeStr = '${response.sizeBytes} B';
     } else if (response.sizeBytes < 1024 * 1024) {
-      sizeStr = '\${(response.sizeBytes / 1024).toStringAsFixed(2)} KB';
+      sizeStr = '${(response.sizeBytes / 1024).toStringAsFixed(2)} KB';
     } else {
-      sizeStr = '\${(response.sizeBytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+      sizeStr = '${(response.sizeBytes / (1024 * 1024)).toStringAsFixed(2)} MB';
     }
 
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Row(
         children: [
-          Text(
-            '\${response.statusCode} \${response.statusMessage}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: statusColor,
-              fontWeight: FontWeight.bold,
+          Expanded(
+            child: Text(
+              '${response.statusCode} ${response.statusMessage}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: statusColor,
+                fontWeight: FontWeight.bold,
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Spacer(),
-          Text('\${response.durationMs} ms', style: theme.textTheme.bodyMedium),
+          const SizedBox(width: 16),
+          Text('${response.durationMs} ms', style: theme.textTheme.bodyMedium),
           const SizedBox(width: 16),
           Text(sizeStr, style: theme.textTheme.bodyMedium),
         ],

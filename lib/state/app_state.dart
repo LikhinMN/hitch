@@ -98,7 +98,7 @@ Future<void> sendActiveRequest() async {
 
   var finalUrl = url;
   if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://') && !finalUrl.startsWith('{{')) {
-    finalUrl = 'http://\$finalUrl';
+    finalUrl = 'http://$finalUrl';
     updateActiveRequest(state.activeRequest.copyWith(url: finalUrl));
   }
 
@@ -321,7 +321,7 @@ Future<void> duplicateRequest(String collectionId, HttpRequest request) async {
 
   final newReq = request.copyWith(
     id: const Uuid().v4(),
-    name: '\${request.name} Copy',
+    name: '${request.name} Copy',
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
   );

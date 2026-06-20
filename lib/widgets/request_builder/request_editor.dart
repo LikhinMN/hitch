@@ -95,9 +95,10 @@ class _AddressBar extends StatelessWidget {
           
           // URL Field
           Expanded(
-            child: PicoBuilder<AppState, ({String url, Environment? env})>(
+            child: PicoBuilder<AppState, ({String id, String url, Environment? env})>(
               store: appStore,
               selector: (s) => (
+                id: s.activeRequest.id,
                 url: s.activeRequest.url,
                 env: s.environments.where((e) => e.id == s.activeEnvironmentId).firstOrNull,
               ),
@@ -106,6 +107,7 @@ class _AddressBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextFormField(
+                      key: ValueKey(state.id),
                       initialValue: state.url,
                       decoration: const InputDecoration(
                         hintText: 'Enter request URL',
@@ -260,7 +262,7 @@ class _HeadersEditor extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           children: [
             for (int i = 0; i < headers.length; i++)
-              _HeaderRow(index: i, header: headers[i]),
+              _HeaderRow(key: ValueKey(headers[i].id), index: i, header: headers[i]),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -285,7 +287,7 @@ class _HeaderRow extends StatelessWidget {
   final int index;
   final HttpHeader header;
 
-  const _HeaderRow({required this.index, required this.header});
+  const _HeaderRow({super.key, required this.index, required this.header});
 
   @override
   Widget build(BuildContext context) {
@@ -383,6 +385,7 @@ class _BodyEditor extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12.0),
                 child: TextFormField(
+                  key: ValueKey(req.id),
                   initialValue: req.body,
                   maxLines: null,
                   expands: true,
