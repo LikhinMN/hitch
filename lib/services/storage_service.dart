@@ -7,7 +7,7 @@ import '../models/environment.dart';
 class StorageService {
   Future<Directory> _getStorageDir(String subdir) async {
     final supportDir = await getApplicationSupportDirectory();
-    final dir = Directory('\${supportDir.path}/hitch/\$subdir');
+    final dir = Directory('${supportDir.path}/hitch/$subdir');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -16,7 +16,7 @@ class StorageService {
 
   Future<File> _getSettingsFile() async {
     final supportDir = await getApplicationSupportDirectory();
-    return File('\${supportDir.path}/hitch/settings.json');
+    return File('${supportDir.path}/hitch/settings.json');
   }
 
   // --- Collections ---
@@ -30,7 +30,7 @@ class StorageService {
           final content = await entity.readAsString();
           collections.add(Collection.fromJson(jsonDecode(content)));
         } catch (e) {
-          print('Failed to load collection \${entity.path}: \$e');
+          print('Failed to load collection ${entity.path}: $e');
         }
       }
     }
@@ -40,12 +40,12 @@ class StorageService {
 
   Future<void> saveCollection(Collection collection) async {
     final dir = await _getStorageDir('collections');
-    await File('\${dir.path}/\${collection.id}.json').writeAsString(jsonEncode(collection.toJson()));
+    await File('${dir.path}/${collection.id}.json').writeAsString(jsonEncode(collection.toJson()));
   }
 
   Future<void> deleteCollection(String id) async {
     final dir = await _getStorageDir('collections');
-    final file = File('\${dir.path}/\$id.json');
+    final file = File('${dir.path}/$id.json');
     if (await file.exists()) await file.delete();
   }
 
@@ -60,7 +60,7 @@ class StorageService {
           final content = await entity.readAsString();
           environments.add(Environment.fromJson(jsonDecode(content)));
         } catch (e) {
-          print('Failed to load environment \${entity.path}: \$e');
+          print('Failed to load environment ${entity.path}: $e');
         }
       }
     }
@@ -70,12 +70,12 @@ class StorageService {
 
   Future<void> saveEnvironment(Environment environment) async {
     final dir = await _getStorageDir('environments');
-    await File('\${dir.path}/\${environment.id}.json').writeAsString(jsonEncode(environment.toJson()));
+    await File('${dir.path}/${environment.id}.json').writeAsString(jsonEncode(environment.toJson()));
   }
 
   Future<void> deleteEnvironment(String id) async {
     final dir = await _getStorageDir('environments');
-    final file = File('\${dir.path}/\$id.json');
+    final file = File('${dir.path}/$id.json');
     if (await file.exists()) await file.delete();
   }
 

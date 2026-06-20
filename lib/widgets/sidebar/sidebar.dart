@@ -15,7 +15,6 @@ class Sidebar extends StatelessWidget {
     return Container(
       width: 280,
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
         border: Border(
           right: BorderSide(
             color: colorScheme.outlineVariant,
@@ -23,8 +22,10 @@ class Sidebar extends StatelessWidget {
           ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: colorScheme.surfaceContainerLow,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _SidebarHeader(),
           const Divider(height: 1),
@@ -47,6 +48,7 @@ class Sidebar extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
