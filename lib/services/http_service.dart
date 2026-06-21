@@ -28,6 +28,17 @@ class HttpService {
 
       if (request.bodyType != BodyType.none && request.body.isNotEmpty) {
         req.body = VariableResolver.resolve(request.body, environment);
+        
+        bool hasContentType = req.headers.keys.any((k) => k.toLowerCase() == 'content-type');
+        if (!hasContentType) {
+          if (request.bodyType == BodyType.json) {
+            req.headers['content-type'] = 'application/json';
+          } else if (request.bodyType == BodyType.formUrlEncoded) {
+            req.headers['content-type'] = 'application/x-www-form-urlencoded';
+          } else if (request.bodyType == BodyType.text) {
+            req.headers['content-type'] = 'text/plain';
+          }
+        }
       }
 
       final client = http.Client();
