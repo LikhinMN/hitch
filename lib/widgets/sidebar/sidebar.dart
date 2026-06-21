@@ -5,6 +5,7 @@ import '../../models/collection.dart';
 import '../../models/http_request.dart';
 import '../../models/history_entry.dart';
 import '../../state/app_state.dart';
+import 'openapi_import_dialog.dart';
 
 class Sidebar extends StatefulWidget {
   const Sidebar({super.key});
@@ -141,6 +142,16 @@ class _SidebarHeader extends StatelessWidget {
             onPressed: () => importCollection(),
           ),
           IconButton(
+            icon: const Icon(Icons.cloud_download_outlined, size: 20),
+            tooltip: 'Import from OpenAPI',
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => const OpenApiImportDialog(),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.add, size: 20),
             tooltip: 'New Collection',
             onPressed: () async {
@@ -216,6 +227,8 @@ class _CollectionMenu extends StatelessWidget {
         const PopupMenuItem(value: 'add', child: Text('Add Request')),
         const PopupMenuItem(value: 'rename', child: Text('Rename')),
         const PopupMenuItem(value: 'export', child: Text('Export')),
+        if (collection.sourceSpecUrl != null)
+          const PopupMenuItem(value: 'refresh', child: Text('Refresh from Spec')),
         const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
       ],
       onSelected: (value) async {
@@ -230,6 +243,8 @@ class _CollectionMenu extends StatelessWidget {
           }
         } else if (value == 'export') {
           await exportCollection(collection);
+        } else if (value == 'refresh') {
+          await refreshOpenApiCollection(collection.id);
         } else if (value == 'delete') {
           final confirm = await _showConfirmDialog(context, 'Delete Collection', 'Are you sure you want to delete ${collection.name}?');
           if (confirm == true) {
@@ -261,7 +276,7 @@ class _RequestItem extends StatelessWidget {
           contentPadding: const EdgeInsets.only(left: 40, right: 8),
           title: Text(request.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
           leading: SizedBox(
-            width: 44,
+            width: 56,
             child: Text(
               request.method.name,
               style: TextStyle(

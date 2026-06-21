@@ -11,6 +11,7 @@ import '../models/collection.dart';
 import '../models/environment.dart';
 import '../services/http_service.dart';
 import '../services/storage_service.dart';
+import '../services/openapi_import_service.dart';
 
 typedef AppState = ({
   int picoProbe,
@@ -556,4 +557,104 @@ Future<void> importCollection() async {
     print('Failed to import collection: $e');
     rethrow;
   }
+}
+
+Future<void> saveImportedCollection(Collection collection) async {
+  // Ensure requests are properly linked to the collection
+  final newRequests = collection.requests.map((r) => r.copyWith(
+    collectionId: collection.id
+  )).toList();
+  final finalCollection = collection.copyWith(requests: newRequests);
+  
+  await _storageService.saveCollection(finalCollection);
+  
+  final collections = List<Collection>.from(appStore.state.collections)..add(finalCollection);
+  collections.sort((a, b) => a.name.compareTo(b.name));
+  
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest,
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+    collections: collections,
+    hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
+  ));
+}
+
+Future<void> refreshOpenApiCollection(String collectionId) async {
+  final state = appStore.state;
+  final collections = List<Collection>.from(state.collections);
+  final index = collections.indexWhere((c) => c.id == collectionId);
+  if (index == -1) return;
+
+  final collection = collections[index];
+  if (collection.sourceSpecUrl == null) return;
+
+  final service = OpenApiImportService();
+  final refreshedCollection = await service.importFromUrl(collection.sourceSpecUrl!);
+  
+  // Reconcile
+  final newRequests = <HttpRequest>[];
+  final existingRequests = collection.requests;
+  
+  for (final refreshedReq in refreshedCollection.requests) {
+    if (refreshedReq.sourceOperationId != null) {
+      final existing = existingRequests.where((r) => r.sourceOperationId == refreshedReq.sourceOperationId).firstOrNull;
+      if (existing != null) {
+        // Update in place: url, method. Keep the user's body, headers, name.
+        newRequests.add(existing.copyWith(
+          url: refreshedReq.url,
+          method: refreshedReq.method,
+          // We intentionally don't update body/headers to avoid overwriting user edits
+          updatedAt: DateTime.now(),
+        ));
+        continue;
+      }
+    }
+    // New route
+    newRequests.add(refreshedReq.copyWith(collectionId: collection.id));
+  }
+  
+  // Add requests that are no longer in the spec, but flag them (e.g. modify name)
+  for (final existing in existingRequests) {
+    if (existing.sourceOperationId != null) {
+      final stillExists = refreshedCollection.requests.any((r) => r.sourceOperationId == existing.sourceOperationId);
+      if (!stillExists) {
+        // Flag as stale
+        if (!existing.name.contains('[STALE]')) {
+          newRequests.add(existing.copyWith(name: '[STALE] ${existing.name}'));
+        } else {
+          newRequests.add(existing);
+        }
+      }
+    } else {
+      // User added request manually to the collection, keep it
+      newRequests.add(existing);
+    }
+  }
+
+  final updatedCollection = collection.copyWith(
+    requests: newRequests,
+    updatedAt: DateTime.now(),
+  );
+
+  collections[index] = updatedCollection;
+  await _storageService.saveCollection(updatedCollection);
+
+  appStore.set((s) => (
+    picoProbe: s.picoProbe,
+    activeRequest: s.activeRequest, // Ideally we should update active request if it was refreshed, but this is fine for now
+    activeResponse: s.activeResponse,
+    isSending: s.isSending,
+    collections: collections,
+    hasUnsavedChanges: s.hasUnsavedChanges,
+    environments: s.environments,
+    activeEnvironmentId: s.activeEnvironmentId,
+    history: s.history,
+    activeHistoryEntry: s.activeHistoryEntry,
+  ));
 }

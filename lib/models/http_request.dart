@@ -53,6 +53,7 @@ class HttpRequest {
   final String body;
   final BodyType bodyType;
   final String? collectionId;
+  final String? sourceOperationId;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -65,6 +66,7 @@ class HttpRequest {
     this.body = '',
     this.bodyType = BodyType.none,
     this.collectionId,
+    this.sourceOperationId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : id = id ?? const Uuid().v4(),
@@ -80,6 +82,7 @@ class HttpRequest {
     String? body,
     BodyType? bodyType,
     String? collectionId,
+    String? sourceOperationId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -92,6 +95,7 @@ class HttpRequest {
       body: body ?? this.body,
       bodyType: bodyType ?? this.bodyType,
       collectionId: collectionId ?? this.collectionId,
+      sourceOperationId: sourceOperationId ?? this.sourceOperationId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -106,6 +110,7 @@ class HttpRequest {
     'body': body,
     'bodyType': bodyType.name,
     'collectionId': collectionId,
+    'sourceOperationId': sourceOperationId,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
   };
@@ -129,6 +134,7 @@ class HttpRequest {
         orElse: () => BodyType.none,
       ),
       collectionId: json['collectionId'] as String?,
+      sourceOperationId: json['sourceOperationId'] as String?,
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt'] as String) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt'] as String) : null,
     );
