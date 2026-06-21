@@ -202,16 +202,68 @@ class _ResponseBodyTabState extends State<_ResponseBodyTab> {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(12.0),
-            child: (jsonNode != null && !_showRaw)
-                ? JsonViewer(jsonNode: jsonNode)
-                : SelectableText(
-                    displayBody,
-                    style: const TextStyle(fontFamily: 'monospace'),
-                  ),
+            child: _buildBodyContent(jsonNode, displayBody),
           ),
         ),
       ],
     );
+  }
+
+  Widget _buildBodyContent(dynamic jsonNode, String displayBody) {
+    if (widget.response.statusCode == 422 && jsonNode is Map && jsonNode.containsKey('detail') && jsonNode['detail'] is List) {
+      final details = jsonNode['detail'] as List;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12.0),
+            child: Text('Validation Errors:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent, fontSize: 16)),
+          ),
+          ...details.map((error) {
+            if (error is Map) {
+              final loc = (error['loc'] as List?)?.join(' -> ') ?? 'unknown';
+              final msg = error['msg'] ?? 'Unknown error';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.error, color: Colors.red, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: '$loc: ', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            TextSpan(text: '$msg'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return const SizedBox();
+          }),
+          const Divider(height: 32),
+          const Text('Raw JSON:', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          JsonViewer(jsonNode: jsonNode),
+        ],
+      );
+    }
+
+    if (jsonNode != null && !_showRaw) {
+      return JsonViewer(jsonNode: jsonNode);
+    } else if (displayBody.isEmpty) {
+      return const Center(child: Text('No response body', style: TextStyle(color: Colors.grey)));
+    } else {
+      return SelectableText(
+        displayBody,
+        style: const TextStyle(fontFamily: 'monospace'),
+      );
+    }
   }
 }
 
@@ -222,6 +274,9 @@ class _ResponseHeadersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entries = response.headers.entries.toList();
+    if (entries.isEmpty) {
+      return const Center(child: Text('No response headers', style: TextStyle(color: Colors.grey)));
+    }
     return ListView.separated(
       padding: const EdgeInsets.all(12.0),
       itemCount: entries.length,
