@@ -69,7 +69,7 @@ class _JsonNodeState extends State<_JsonNode> {
           setState(() {
             isExpanded = !isExpanded;
           });
-        }, ' \${map.length} items }'),
+        }, ' ${map.length} items }'),
         if (isExpanded)
           Padding(
             padding: const EdgeInsets.only(left: 16.0),
@@ -101,7 +101,7 @@ class _JsonNodeState extends State<_JsonNode> {
           setState(() {
             isExpanded = !isExpanded;
           });
-        }, ' \${list.length} items ]'),
+        }, ' ${list.length} items ]'),
         if (isExpanded)
           Padding(
             padding: const EdgeInsets.only(left: 16.0),
@@ -110,7 +110,7 @@ class _JsonNodeState extends State<_JsonNode> {
               children: list.asMap().entries.map((e) {
                 return _JsonNode(
                   node: e.value,
-                  nodeName: e.key.toString(),
+                  nodeName: null,
                   currentDepth: widget.currentDepth + 1,
                   initialExpandedDepth: widget.initialExpandedDepth,
                 );
@@ -133,7 +133,7 @@ class _JsonNodeState extends State<_JsonNode> {
             size: 16,
           ),
           if (name != null)
-            Text('"\$name": ', style: const TextStyle(color: Colors.blueAccent, fontFamily: 'monospace')),
+            Text('"$name": ', style: const TextStyle(color: Colors.blueAccent, fontFamily: 'monospace')),
           Text(openChar, style: const TextStyle(fontFamily: 'monospace')),
           if (!expanded)
             Text(collapsedText, style: const TextStyle(color: Colors.grey, fontFamily: 'monospace')),
@@ -150,7 +150,7 @@ class _JsonNodeState extends State<_JsonNode> {
       valueStr = 'null';
       color = Colors.grey;
     } else if (node is String) {
-      valueStr = '"\$node"';
+      valueStr = '"$node"';
       color = Colors.green;
     } else if (node is num) {
       valueStr = node.toString();
@@ -170,7 +170,7 @@ class _JsonNodeState extends State<_JsonNode> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.nodeName != null)
-            Text('"\${widget.nodeName}": ', style: const TextStyle(color: Colors.blueAccent, fontFamily: 'monospace')),
+            Text('"${widget.nodeName}": ', style: const TextStyle(color: Colors.blueAccent, fontFamily: 'monospace')),
           Flexible(
             child: SelectableText(
               valueStr,
@@ -190,7 +190,7 @@ class _JsonNodeState extends State<_JsonNode> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (name != null)
-            Text('"\$name": ', style: const TextStyle(color: Colors.blueAccent, fontFamily: 'monospace')),
+            Text('"$name": ', style: const TextStyle(color: Colors.blueAccent, fontFamily: 'monospace')),
           Text(value, style: TextStyle(color: color, fontFamily: 'monospace')),
         ],
       ),
